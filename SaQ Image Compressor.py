@@ -1,12 +1,12 @@
 import os
 from tkinter import (
     Tk, Frame, Label, Button, Menu,
-    StringVar, NW, SW, SOLID, END, Y
+    StringVar, NW, SW, SOLID, END, Y, HORIZONTAL, DoubleVar
 )
 from tkinter import ttk
 from PIL import Image, ImageTk
 from tkinter import filedialog, PhotoImage
-import sys
+import sys, webbrowser
 
 filepath = 'C:/'
 lvl = 'Not Compress'
@@ -18,11 +18,23 @@ root.resizable(False, False)
 main_menu = Menu()
 root.option_add("*tearOff", False)
 root.config(bg = "#10141c", menu=main_menu)
+lvl_of_main = DoubleVar(value=80)
+lvl_qua = DoubleVar(value=80)
 
 
 frame = Frame(borderwidth=1, relief=SOLID, padx=8, pady=10, bg='#171c26')
 frame_screen = Frame(borderwidth=1, relief=SOLID, padx=8, pady=10, bg='#171c26')
 frame_right = Frame(borderwidth=1, relief=SOLID, padx=8, pady=10, bg='#171c26')
+
+style = ttk.Style()
+style.theme_use('clam')
+
+style.configure(
+    'Custom.Horizontal.TScale',
+    background='#171c26',
+    troughcolor='#303846',
+    bordercolor='#171c26'
+)
 
 icon_png_base64 = '''
 iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADgklEQVR4nM1XzSt8URh+75nrIzKGSBZIwihLqWEhxUIWFsQOYaOUsrK0sZIVFuYfmIxSVmpSSimklKykNEkaCzWZzGjm3vfX++ac3DEfd+5M+T11OnfO1/Pc9zznPXc0RET4Q4i/JP8vBOjFLkA7aJqmeiYIIUDTNC75oBXjASImsmxIpVIsQgoqqQDzmzwej8Pa2ho8Pz+D1+uF
@@ -44,100 +56,78 @@ root.iconphoto(True, icon)
 
 
 def formula_lvl(width, height):
-	if lvl == 'Strong':
-		answer = (round(int(width)/100*25)), (round(int(height)/100*25))
-		return answer
-	elif lvl == 'Medium':
-		answer = (round(int(width)/100*50)), (round(int(height)/100*50))
-		return answer
-	elif lvl == 'Light':
-		answer = (round(int(width)/100*75)), (round(int(height)/100*75))
-		return answer
-	else:
-		answer = None
-		return answer
+    scale = lvl_of_main.get() / 100
+
+    new_width = round(width * scale)
+    new_height = round(height * scale)
+
+    return new_width, new_height
 
 
-def formula_qua():
-	if qua == 'High':
-		answer = 90
-		return answer
-	elif qua == 'Normal':
-		answer = 75
-		return answer
-	elif qua == 'Low':
-		answer = 50
-		return answer
-	else:
-		answer = 100
-		return answer
+
+def format_size(size):
+    if size < 1024:
+        return f'{size} B'
+    elif size < 1024 ** 2:
+        return f'{size / 1024:.2f} KB'
+    else:
+        return f'{size / (1024 ** 2):.2f} MB'
 
 
 
 
 
 def start_func():
-	try:
-		os.makedirs('Compressed Files', exist_ok=True)
+    try:
+        if filepath in ('C:/', ''):
+            status['text'] = 'Status - Change path!'
+            return
 
-		status['text'] = 'Status - Initializing'
-		if filepath in ('C:/', ''):
-			status['text'] = 'Status - Change path!'
-			return
-		else:
-			if lvl in ('Not Compress', 'Light', 'Medium', 'Strong'):
-				if qua in ('Standard', 'High', 'Normal', 'Low'):
-					progression['value'] = 20
-					status['text'] = 'Status - Initializing Completed'
-					if lvl == 'Not Compress':
-						progress['text'] = 'Progress - 20 %'
-						img = Image.open(filepath)
-						qua_new = formula_qua()
-						new_filename = f'Compressed Files\\compressed_{file}'
-						try:
-							img.save(new_filename, quality=qua_new, optimize=True)
-							status['text'] = 'Status - Succefully!!!'
-							progression['value'] = 100
-							progress['text'] = 'Progress - 100 %'
+        os.makedirs('Compressed Files', exist_ok=True)
 
-						except OSError:
-							img = img.convert("RGB")
-							img.save(new_filename, quality=qua_new, optimize=True)
-							progression['value'] = 100
-							progress['text'] = 'Progress - 100 %'
-					else:
-						img = Image.open(filepath)
-						height = img.height
-						width = img.width
-						new_img_size = formula_lvl(width, height)
-					
-						img = img.resize(new_img_size)
-						qua_new=formula_qua()
-						new_filename = f'Compressed Files\\compressed_{file}'
-						try:
-							img.save(new_filename, quality=qua_new, optimize=True)
-							status['text'] = 'Status - Succefully!!!'
-							progression['value'] = 100
-							progression.stop()
-							progress['text'] = 'Progress - 100 %'
-						except OSError:
-							img = img.convert("RGB")
-							img.save(new_filename, quality=qua_new, optimize=True)
-							status['text'] = 'Status - Succefully!!!'
-							progression['value'] = 100
-							progress['text'] = 'Progress - 100 %'
-					
+        status['text'] = 'Status - Initializing'
+        progression['value'] = 20
+        progress['text'] = 'Progress - 20 %'
 
+        img = Image.open(filepath)
+        original_width, original_height = img.size
+        original_size = os.path.getsize(filepath)
+        before_info.config(
+            text=f'Before Compression:\nShape: {original_width} x {original_height}\nSize: {format_size(original_size)}'
+        )
+        img_format = img.format
 
-				else:
-					status['text'] = 'Status - QUALITY ERROR'
-			else:
-				status['text'] = 'Status - LVL ERROR'
-	except Exception as e:
-		status['text'] = f'Status - ERROR: {e}'
-		print(f"ERROR: {e}")
+        # Получаем степень сжатия
+        new_img_size = formula_lvl(img.width, img.height)
 
+        # Изменяем разрешение
+        if lvl_of_main.get() < 100:
+            img = img.resize(new_img_size, Image.LANCZOS)
 
+        new_filename = f'Compressed Files\\compressed_{file}'
+
+        # Сохранение изображения
+        if img_format == 'JPEG':
+            if img.mode != 'RGB':
+                img = img.convert('RGB')
+            img.save(new_filename, quality=int(lvl_qua.get()), optimize=True)
+        elif img_format == 'WEBP':
+            img.save(new_filename, quality=int(lvl_qua.get()), method=6)
+        else:
+            img.save(new_filename, optimize=True)
+        new_size = os.path.getsize(new_filename)
+
+        after_info.config(
+            text=f'After Compression:\nShape: {img.width} x {img.height}\nSize: {format_size(new_size)}'
+        )
+
+        status['text'] = 'Status - Successfully!!!'
+        progression['value'] = 100
+        progress['text'] = 'Progress - 100 %'
+
+    except Exception as e:
+        status['text'] = f'ERROR: {e}'
+        print(f'ERROR: {e}')
 
 
 
@@ -147,7 +137,7 @@ def start_func():
 
 
 def testing(ext):
-    passed_ext = ['png', 'jpeg', 'jpg', 'ppm', 'gif', 'tiff', 'bmp']
+    passed_ext = ['png', 'jpeg', 'jpg', 'ppm', 'tiff', 'bmp', 'webp']
     if not ext:
         return 0
     return 1 if ext.lower() in passed_ext else 0
@@ -162,6 +152,8 @@ def path_to_upload_file():
     filepath = path
     progression['value'] = 0
     progress['text'] = 'Progress - 0 %'
+    before_info.config(text='Before Compression:\nShape -\nSize -')
+    after_info.config(text='After Compression:\nShape -\nSize -')
 
     file = filepath.split('/')[-1]
     ext = file.split('.')[-1]
@@ -201,14 +193,6 @@ def show_preview(path):
         Label(frame_screen, text=f"Не удалось открыть:\n{e}",
               bg='#171c26', fg='red', font=("Comic Sans MS", 10)).pack(expand=True)
 
-def selected_level(event):
-	global lvl
-	lvl = level_c.get()
-
-
-def selected_quality(event):
-	global qua
-	qua = quality_c.get()
 
 
 
@@ -266,29 +250,39 @@ button.pack(anchor=NW, padx=8, pady=8)
 
 
 
-change_lvl_txt = Label(frame, text="Change the compression ratio:", font=("Comic Sans MS", 10), bg='#171c26', fg='white')
+
+
+
+slider_value = StringVar(value=f"Shape:{lvl_of_main.get():.1f}%")
+def update_slider(value):
+    slider_value.set(f"Shape:{float(value):.1f}%")
+
+slider_qua_value = StringVar(value=f"Quality:{lvl_qua.get():.1f}%")
+def update_slider_qua(value):
+    slider_qua_value.set(f"Quality:{float(value):.1f}%")
+
+change_lvl_txt = Label(frame, textvariable=slider_value, font=("Comic Sans MS", 10), bg='#171c26', fg='white')
 change_lvl_txt.pack(anchor=NW)
+#MY MAIN WORK ZONE
+horizontalScale = ttk.Scale(frame, orient=HORIZONTAL, length=200, from_=1.0, to=100.0, variable=lvl_of_main, command=update_slider, style='Custom.Horizontal.TScale')
+horizontalScale.pack(anchor=NW, padx=6, pady=6)
 
+#change_text = Label(frame, textvariable=slider_value, font=("Comic Sans MS", 10), bg='#171c26', fg='white')
+#change_text.pack(anchor=NW)
 
-levels_bar = ["Strong", "Medium", "Light", "Not Compress"]
-levels_var = StringVar(value=levels_bar[3])
-
-level_c = ttk.Combobox(frame,textvariable=levels_var, values=levels_bar, font=("Comic Sans MS", 10), state='readonly')
-level_c.pack(anchor=NW, padx=6, pady=6)
-level_c.bind("<<ComboboxSelected>>", selected_level)
-
-
-
-change_text = Label(frame, text="Change level of Quality", font=("Comic Sans MS", 10), bg='#171c26', fg='white')
+change_text = Label(frame, textvariable=slider_qua_value, font=("Comic Sans MS", 10), bg='#171c26', fg='white')
 change_text.pack(anchor=NW)
 
+horizontalScaleQua = ttk.Scale(frame, orient=HORIZONTAL, length=200, from_=60.0, to=100.0, variable=lvl_qua, command=update_slider_qua, style='Custom.Horizontal.TScale')
+horizontalScaleQua.pack(anchor=NW, padx=6, pady=6)
 
-quality_bar = ["High", "Normal", "Low", "Standard"]
-quality_var = StringVar(value=quality_bar[3])
 
-quality_c = ttk.Combobox(frame,textvariable=quality_var, values=quality_bar, font=("Comic Sans MS", 10), state='readonly')
-quality_c.pack(anchor=NW, padx=6, pady=6)
-quality_c.bind("<<ComboboxSelected>>", selected_quality)
+
+
+
+
+
+
 
 
 btn = Button(frame, text="START", font=("Comic Sans MS", 20), command=lambda: start_func(), borderwidth=1, relief=SOLID, bg='black', fg='white')
@@ -301,7 +295,7 @@ frame.pack(anchor=NW, fill=Y, padx=5, pady=5)
 
 
 
-frame_screen.place(relx=0.25, rely=0.01, height=350, width=450)
+frame_screen.place(relx=0.27, rely=0.01, height=350, width=432)
 progress = Label(frame_right, text=f'Progress - 0 %', font=('Comic Sans MS', 10), fg='white', bg='#171c26')
 progress.place(relx=0.00, rely=0.00)
 
@@ -310,11 +304,75 @@ progress.place(relx=0.00, rely=0.00)
 status = Label(frame_right, text=f'Status - None', font=('Comic Sans MS', 10), fg='white', bg='#171c26')
 status.place(relx=0.00, rely=0.05)
 
+info = Label(
+    frame_right,
+    text='INFO:\n'
+     'Quality: JPEG/JPG/WebP.\n'
+     'Higher quality = larger files.\n'
+     'Higher than original may\n'
+     'increase file size.',
+    font=('Comic Sans MS', 9),
+    fg='white',
+    bg='#171c26',
+    justify='left'
+)
+info.place(relx=0.0, rely=0.1, anchor='nw')
+
+
+
+before_info = Label(
+    frame_right,
+    text='Before Compression:\nShape -\nSize -',
+    font=('Comic Sans MS', 10),
+    fg='white',
+    bg='#171c26',
+    justify='left',
+    anchor='w'
+)
+before_info.place(x=0, y=135)
+
+after_info = Label(
+    frame_right,
+    text='After Compression:\nShape -\nSize -',
+    font=('Comic Sans MS', 10),
+    fg='white',
+    bg='#171c26',
+    justify='left',
+    anchor='w'
+)
+after_info.place(x=0, y=210)
+
+link = Label(
+    frame_right,
+    text='GitHub',
+    font=('Comic Sans MS', 10, 'underline'),
+    fg='#4da6ff',
+    bg='#171c26',
+    cursor='hand2'
+)
+link.place(x=0, y=275)
+
+link.bind('<Button-1>', lambda e: webbrowser.open('https://github.com/capralkruvus'))
+
+
+
+youtube = Label(
+    frame_right,
+    text='YouTube',
+    font=('Comic Sans MS', 10, 'underline'),
+    fg='#ff4444',
+    bg='#171c26',
+    cursor='hand2'
+)
+youtube.place(x=0, y=300)
+
+youtube.bind('<Button-1>', lambda e: webbrowser.open('https://www.youtube.com/@CAPRAL-KRUVUS'))
+
 frame_right.place(relx=0.76, rely=0.01, height=390, width=210)
 
 
-progression = ttk.Progressbar(orient="horizontal", length=400, value=0, maximum=101)
-progression.place(relx=0.27, rely=0.92)
+progression = ttk.Progressbar(orient="horizontal", length=380, value=0, maximum=101)
+progression.place(relx=0.30, rely=0.92)
 
 
 
